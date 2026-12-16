@@ -1,0 +1,79 @@
+name: Analyze BOTW 1.9.0 main
+on:
+  push:
+    paths:
+      - ".github/workflows/analyze-botw-main.yml"
+      - "main"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  analyze:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode and inspect NSO
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import struct,zlib,json,os,re
+          p='main'
+          b=open(p,'rb').read()
+          assert b[:4]==b'NSO0', f'Unexpected header: {b[:4]!r}'
+          flags=struct.unpack_from('<I',b,0x0c)[0]
+          segs={}
+          for name,off in [('text',0x10),('rodata',0x20),('data',0x30)]:
+              fo,fs,ms=struct.unpack_from('<III',b,off)
+              raw=b[fo:fo+fs]
+              dec=zlib.decompress(raw) if flags & (1<<{'text':0,'rodata':1,'data':2}[name]) else raw
+              assert len(dec)==ms, (name,len(dec),ms)
+              open(f'{name}.bin','wb').write(dec)
+              segs[name]={'file_offset':fo,'file_size':fs,'memory_size':ms,'compressed':bool(flags&(1<<{'text':0,'rodata':1,'data':2}[name]))}
+          build_id=b[0x48:0x58].hex()
+          print('NSO BUILD ID:',build_id)
+          print('FLAGS:',hex(flags))
+          print('SEGMENTS:',json.dumps(segs,indent=2))
+          # Scan parameter names and relevant gameplay strings.
+          terms=[b'GlideSpeedMax',b'Lv2GlideSpeedMax',b'PlayerParashawlGlide',b'Parashawl',b'Paraglider',b'Glide']
+          for name in ('text','rodata','data'):
+              d=open(f'{name}.bin','rb').read()
+              for term in terms:
+                  pos=[]; start=0
+                  while True:
+                      i=d.find(term,start)
+                      if i<0: break
+                      pos.append(hex(i)); start=i+1
+                  if pos: print(f'STRING {name} {term.decode()}: {pos[:30]}')
+          # Find exact float encodings in all segments.
+          vals=[('0.02',0.02),('0.35',0.35),('0.002',0.002),('10.0',10.0),('20.0',20.0)]
+          for name in ('text','rodata','data'):
+              d=open(f'{name}.bin','rb').read()
+              for label,v in vals:
+                  needle=struct.pack('<f',v)
+                  poss=[]; start=0
+                  while True:
+                      i=d.find(needle,start)
+                      if i<0: break
+                      poss.append(hex(i)); start=i+1
+                  if poss: print(f'FLOAT {name} {label}: {poss[:60]}')
+          PY
+      - name: Disassemble ARM64 code
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y binutils-aarch64-linux-gnu
+          aarch64-linux-gnu-objdump -D -b binary -m aarch64 --adjust-vma=0 text.bin > text.disasm
+          grep -Ein -B 5 -A 8 'fmov|fmul|fadd|fsub|fcmp|ldr[[:space:]]+s|str[[:space:]]+s' text.disasm | head -n 3000 > float-instructions.txt || true
+          echo "Disassembly lines: $(wc -l < text.disasm)"
+          echo "Candidate FP instructions: $(wc -l < float-instructions.txt)"
+          head -n 260 float-instructions.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: botw-1.9.0-main-analysis
+          path: |
+            text.bin
+            rodata.bin
+            data.bin
+            text.disasm
+            float-instructions.txt
+          retention-days: 7
