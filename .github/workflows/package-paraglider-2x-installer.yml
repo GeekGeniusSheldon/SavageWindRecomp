@@ -1,0 +1,140 @@
+name: Package paraglider 2x Windows installer
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/package-paraglider-2x-installer.yml"
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the verified 2x patch artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: paraglider-speed-2x-test-patch
+          path: package
+          run-id: 49820514815
+          github-token: ${{ github.token }}
+
+      - name: Download and verify xdelta3 for Windows
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jmacd/xdelta/releases/download/v3.3.0/xdelta3-3.3.0-windows-x86_64.zip'
+          Invoke-WebRequest -Uri $url -OutFile xdelta.zip
+          $expected = '06e24bbefb3260242e5a183c81c8eef66734d595708a435d1df2087956438851'
+          $actual = (Get-FileHash .\xdelta.zip -Algorithm SHA256).Hash.ToLower()
+          if ($actual -ne $expected) { throw "xdelta archive hash mismatch: $actual" }
+          Expand-Archive .\xdelta.zip -DestinationPath .\xdelta -Force
+          $exe = Get-ChildItem .\xdelta -Filter xdelta3.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'xdelta3.exe not found' }
+          Copy-Item $exe.FullName .\package\xdelta3.exe
+
+      - name: Create one-click installer
+        shell: pwsh
+        run: |
+          @'
+          @echo off
+          cd /d "%~dp0"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0Install-Paraglider-2x.ps1"
+          if errorlevel 1 (
+            echo.
+            echo Installation failed. Read the error above.
+            pause
+            exit /b 1
+          )
+          echo.
+          echo Installation completed. Enable the MOD in SavageWind.
+          pause
+          '@ | Set-Content -Encoding ASCII .\package\安装滑翔伞2倍速度.bat
+
+          @'
+          $ErrorActionPreference = 'Stop'
+          $expectedHash = 'a5bd40928b1de792df05e2492a4928718452f6e4457502b6c21e9e3aad2fd44b'
+          $defaultSource = 'D:\Savage Wind\extracted\romfs\Pack\TitleBG.pack'
+          $modRoot = 'D:\Savage Wind\mods\Paraglider-Speed-2x-Test'
+          $patch = Join-Path $PSScriptRoot 'Paraglider-Speed-2x-Test.xdelta'
+          $xdelta = Join-Path $PSScriptRoot 'xdelta3.exe'
+
+          Write-Host 'BOTW 1.9.0 - Paraglider 2x experimental installer' -ForegroundColor Cyan
+          if (-not (Test-Path -LiteralPath $patch)) { throw "Patch file missing: $patch" }
+          if (-not (Test-Path -LiteralPath $xdelta)) { throw "xdelta3.exe missing: $xdelta" }
+
+          $source = $defaultSource
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            Add-Type -AssemblyName System.Windows.Forms
+            $dialog = New-Object System.Windows.Forms.OpenFileDialog
+            $dialog.Title = 'Select your original BOTW 1.9.0 TitleBG.pack'
+            $dialog.Filter = 'TitleBG.pack|TitleBG.pack|All files|*.*'
+            if ($dialog.ShowDialog() -ne [System.Windows.Forms.DialogResult]::OK) { throw 'No source file selected.' }
+            $source = $dialog.FileName
+          }
+
+          $actualHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLower()
+          Write-Host "Source: $source"
+          Write-Host "SHA256: $actualHash"
+          if ($actualHash -ne $expectedHash) {
+            throw "This is not the expected original TitleBG.pack. Expected SHA256: $expectedHash. No MOD files were changed."
+          }
+
+          $packDir = Join-Path $modRoot 'romfs\Pack'
+          New-Item -ItemType Directory -Force -Path $packDir | Out-Null
+          $target = Join-Path $packDir 'TitleBG.pack'
+          $temp = Join-Path $packDir 'TitleBG.pack.installing'
+          if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+          & $xdelta -d -s $source $patch $temp
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $temp -PathType Leaf)) {
+            if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp -Force }
+            throw "xdelta3 patch failed (exit code $LASTEXITCODE)."
+          }
+          if ((Get-Item -LiteralPath $temp).Length -lt 1000000) {
+            Remove-Item -LiteralPath $temp -Force
+            throw 'Output file is unexpectedly small; refusing to install.'
+          }
+          if (Test-Path -LiteralPath $target) {
+            $backup = "$target.backup-$(Get-Date -Format yyyyMMdd-HHmmss)"
+            Move-Item -LiteralPath $target -Destination $backup
+            Write-Host "Previous MOD file backed up: $backup"
+          }
+          Move-Item -LiteralPath $temp -Destination $target
+          Write-Host ''
+          Write-Host 'SUCCESS: 2x experimental paraglider MOD installed.' -ForegroundColor Green
+          Write-Host "Installed file: $target"
+          Write-Host 'Open SavageWind Mods and enable Paraglider-Speed-2x-Test.'
+          Write-Host 'Note: 2x is a parameter experiment; actual in-game speed still needs testing.'
+          '@ | Set-Content -Encoding UTF8 .\package\Install-Paraglider-2x.ps1
+
+          @'
+          BOTW 1.9.0 / SavageWind - Paraglider 2x experimental installer
+
+          HOW TO USE
+          1. Extract this ZIP anywhere.
+          2. Double-click "安装滑翔伞2倍速度.bat".
+          3. The installer checks the SHA256 of your original TitleBG.pack.
+          4. It applies the included xdelta patch and creates:
+             D:\Savage Wind\mods\Paraglider-Speed-2x-Test\romfs\Pack\TitleBG.pack
+          5. Enable "Paraglider-Speed-2x-Test" in the SavageWind Mods menu.
+
+          If the default source path does not exist, a file picker opens.
+          The required original TitleBG.pack SHA256 is:
+          a5bd40928b1de792df05e2492a4928718452f6e4457502b6c21e9e3aad2fd44b
+
+          This modifies no original game files. Existing MOD output is backed up.
+          This is an experimental parameter patch, not a proven exact 2x in-game speed.
+          '@ | Set-Content -Encoding UTF8 .\package\使用说明.txt
+
+          Compress-Archive -Path .\package\* -DestinationPath .\Paraglider-Speed-2x-Windows-Installer.zip -Force
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Paraglider-Speed-2x-Windows-Installer
+          path: Paraglider-Speed-2x-Windows-Installer.zip
+          if-no-files-found: error
+          retention-days: 30
