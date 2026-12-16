@@ -40,6 +40,15 @@ def _dialogue_fast_tick(gen, a):
             f'{fma} c->v[1] = saved; }}')
 
 
+def _link_move_speed(gen, a):
+    # BOTW 1.9.0 Link Move update. The cheat's 2x/4x/8x instructions replace this exact
+    # load with FMOV immediates; keep the game's live base value and scale it at runtime.
+    assert _word(gen, a) == 0xbd410660, hex(_word(gen, a))  # ldr s0, [x19, #0x104]
+    return ('{ extern float rt_link_move_speed(float); union { uint32_t u; float f; } v = '
+            '{ .u = LD32(c->x[19] + 0x104) }; v.f = rt_link_move_speed(v.f); c->v[0] = v.u; }'
+            f'  /* {a:#x}: ldr s0, [x19, #0x104] (Link movement speed) */')
+
+
 def _dialogue_reveal(gen, a):
     # The game reaches this gate only while its MessageDialog text is drawing.
     # Mode 2 on the text object skips reveal delays. Preserve the following
