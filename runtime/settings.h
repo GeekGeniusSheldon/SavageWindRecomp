@@ -288,6 +288,7 @@ typedef struct {
     int stamina_drain;       // percent of stamina drained (DAMAGE_CHOICES)
     bool infinite_rupees;    // the wallet is kept at 9999 rupees (runtime/rupees.c)
     int item_multiplier;     // 1, 2, 4 or 8: multiply stackable item pickups (runtime/items.c)
+    int link_move_speed;     // 0: original, 1..5: 2x, 3x, 4x, 6x, 8x (tools/patches.py link_move_speed)
     bool free_sprint;        // sprinting takes no stamina while no enemy is fighting Link (runtime/free_sprint.c)
     bool improved_horse;     // the horse steers at once, keeps its speed through a turn, and doesn't stop dead and rear
                              // when it hits something (runtime/improved_horse.c, runtime/sure_footed.c)
