@@ -197,6 +197,17 @@ def main():
             check(False, f'{name}: mismatched opcode accepted')
         except AssertionError:
             check(True, f'{name}: mismatched opcode refused')
+    # Link movement speed: re-read the game's original coefficient on every update, then scale it once.
+    g = SimpleNamespace(base=BASE, nso=SimpleNamespace(image=struct.pack('<I', 0xbd410660)))
+    code = patches.PATCHES['link_move_speed'](g, BASE)
+    check('LD32(c->x[19] + 0x104)' in code and 'rt_link_move_speed(v.f)' in code,
+          'Link movement speed: scales the original live coefficient')
+    g.nso.image = struct.pack('<I', NOP)
+    try:
+        patches.PATCHES['link_move_speed'](g, BASE)
+        check(False, 'Link movement speed: a mismatched opcode accepted')
+    except AssertionError:
+        check(True, 'Link movement speed: mismatched opcode refused')
     # The reveal hook must preserve the native button branch and reject a
     # changed guard sequence; its own writes are limited to text objects.
     reveal_words = [0x34000014, 0x395e2a69, 0x7100113f, 0x395e2668,
