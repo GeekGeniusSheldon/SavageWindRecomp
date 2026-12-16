@@ -40,14 +40,9 @@ jobs:
                       print("PLAYER_LINK_PATH", "/".join(path + (name,)))
                       pio = oead.aamp.ParameterIO.from_binary(dec(child))
                       print("PIO_TYPE", pio.type, "VERSION", pio.version)
-                      print("PIO_OBJECTS", list(pio.objects.keys())[:20])
-                      action = pio.objects["Action_35"]
-                      print("ACTION35_OBJECTS", list(action.objects.keys()))
-                      sinst = action.objects["SInst"]
-                      print("SINST_PARAMS", list(sinst.params.keys()))
-                      for key in ("GlideSpeedMax", "Lv2GlideSpeedMax", "WindScale", "OverSpeedDec", "GlideRotSpeed"):
-                          p = sinst.params[key]
-                          print("PARAM", key, "TYPE", type(p).__name__, "DIR", [x for x in dir(p) if not x.startswith("_")], "VALUE", getattr(p, "v", None))
+                      print("PIO_OBJECTS", [(str(k), k.hash) for k in pio.objects.keys()])
+                      print("PIO_LISTS", [(str(k), k.hash) for k in pio.lists.keys()])
+                      print("YAML_HEAD\\n", pio.to_text()[:12000])
                       return True
                   if dec(child)[:4] == b"SARC":
                       if find(child, path + (name,)):
