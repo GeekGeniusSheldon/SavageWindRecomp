@@ -163,4 +163,4 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
         with:
           enable-cache: true
-      - run: uv run --no-project --with capstone --with unicorn python tools/test_game_sites.py
+      - run: uv run --no-project --with lz4 --with capstone --with unicorn python tools/test_game_sites.py
