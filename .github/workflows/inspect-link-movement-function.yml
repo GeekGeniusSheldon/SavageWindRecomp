@@ -1,0 +1,51 @@
+name: Inspect Link Movement Speed Function
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'main'
+      - '.github/workflows/inspect-link-movement-function.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Disassemble Link movement speed function
+        run: |
+          uv run --no-project --with lz4 --with capstone --with unicorn python - <<'PY'
+          from nso import Nso
+          from game_sites import Main, MAIN_BASE
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+
+          path = "main"
+          address = MAIN_BASE + 0x012A9558
+          nso = Nso(path)
+          main = Main(nso)
+          fn = main.function_of(address)
+          print(f"NSO build: {nso.build_id}")
+          print(f"Target: {address:#x}")
+          print(f"Instruction: {main.word(address):08x}")
+          print(f"Containing function: {fn[0]:#x}..{fn[1]:#x}" if fn else "No unwind function boundary found")
+          if fn:
+              start, end = fn
+          else:
+              start, end = address - 0x100, address + 0x180
+          code = bytes(nso.image[start - MAIN_BASE:end - MAIN_BASE])
+          md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+          md.detail = True
+          print("\\n--- Full containing function disassembly ---")
+          for ins in md.disasm(code, start):
+              marker = "  <<< TARGET" if ins.address == address else ""
+              print(f"{ins.address:#014x}: {ins.bytes.hex():8s} {ins.mnemonic:8s} {ins.op_str}{marker}")
+          print("\\n--- Nearby instruction words and raw offsets ---")
+          for a in range(address - 0x40, address + 0x60, 4):
+              print(f"{a - MAIN_BASE:08X}  {main.word(a):08X}" + ("  <<< TARGET" if a == address else ""))
+          PY
