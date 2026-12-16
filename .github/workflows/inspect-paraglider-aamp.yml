@@ -38,9 +38,11 @@ jobs:
                       print("ACTION_OBJECTS", [str(k) for k in pl.objects.keys()])
                       for oid, obj in pl.objects.items():
                           print("OBJECT", str(oid), "PARAMS", [(str(k), str(v.v)) for k, v in obj.params.items()])
-                          for lname, child in obj.lists.items():
-                              print("OBJECT_LIST", str(oid), str(lname), "PARAMS", [(str(k), str(v.v)) for k, v in child.params.items()], "CHILDREN", [str(k) for k in child.lists.keys()])
-                      print("ACTION_LISTS", [(str(k), [str(x) for x in v.lists.keys()]) for k, v in pl.lists.items()])
+                      for lname, child in pl.lists.items():
+                          summary = []
+                          for oid, obj in child.objects.items():
+                              summary.append((str(oid), [(str(k), str(v.v)) for k, v in obj.params.items()]))
+                          print("CHILD_LIST", str(lname), "OBJECTS", summary, "NESTED", [str(k) for k in child.lists.keys()])
                       sinst = pl.objects["SInst"]
                       print("SINST_PARAMS", [str(k) for k in sinst.params.keys()])
                       for key in ("GlideSpeedMax", "Lv2GlideSpeedMax", "WindScale", "OverSpeedDec", "GlideRotSpeed"):
