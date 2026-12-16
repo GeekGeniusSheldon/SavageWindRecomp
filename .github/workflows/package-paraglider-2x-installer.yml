@@ -1,4 +1,5 @@
 name: Package paraglider 2x Windows installer
+# Rebuild installer package
 
 on:
   workflow_dispatch:
