@@ -1795,6 +1795,11 @@ static void tab_gameplay(void) {
     if (opt_button("Restore the game's defaults", "Sets these options back to the game's own defaults."))
         game_opt_defaults();
     opt_section("Savage Wind");
+    {
+        static const char *const names[] = {"Off", "2x", "3x", "4x", "6x", "8x"};
+        opt_dropdown("Link movement speed", &g_settings.link_move_speed, names, 6, 0,
+                     "Multiplies Link's normal ground movement speed. Changes take effect at once.");
+    }
     if (g_page_in_game) {
         int64_t ps = current_play_seconds();
         if (ps >= 0) {
