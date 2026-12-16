@@ -1,0 +1,33 @@
+name: Inspect Link Movement Speed Site
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Verify uploaded BOTW main
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          from tools.nso import Nso
+          p = Path("main")
+          data = p.read_bytes()
+          print(f"File: {p} ({len(data):,} bytes)")
+          print(f"SHA256: {hashlib.sha256(data).hexdigest()}")
+          nso = Nso(str(p))
+          print(f"NSO build ID: {nso.build_id}")
+          print(f"Expected BOTW 1.9.0: cd57b23fa4bbad65")
+          if nso.build_id[:16].lower() != "cd57b23fa4bbad65":
+              raise SystemExit("ERROR: uploaded main is not the expected BOTW 1.9.0 build")
+          PY
+      - name: Locate the instruction at cheat offset 0x012A9558
+        run: uv run --no-project --with lz4 --with capstone --with unicorn python tools/game_sites.py pattern main 0x70012a9558
