@@ -41,3 +41,10 @@ jobs:
         run: make -j$(nproc) && ls -l build/savagewind.exe build/savagewind.dll.a
       - name: CPU target checks (synthetic hardware)
         run: make test-game-cpu
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v6
+        with:
+          name: savagewind-windows
+          path: build/savagewind.exe
+          if-no-files-found: error
+          retention-days: 14
