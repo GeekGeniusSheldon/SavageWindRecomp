@@ -62,12 +62,12 @@ jobs:
                   rel = (prefix / name)
                   inventory.append(f"{len(child)}\t{rel.as_posix()}")
                   if name.endswith("GameROMPlayer.sbactorpack"):
-                      out = root / rel
+                      out = root / "actorpacks" / pathlib.Path(name)
                       out.parent.mkdir(parents=True, exist_ok=True)
                       out.write_bytes(child)
                       print(f"FOUND_ACTORPACK={out}")
                   if name.endswith(".baiprog"):
-                      out = root / rel
+                      out = root / "baiprog" / rel.with_suffix(".baiprog")
                       out.parent.mkdir(parents=True, exist_ok=True)
                       out.write_bytes(child)
                       print(f"FOUND_BAIPROG={out}")
