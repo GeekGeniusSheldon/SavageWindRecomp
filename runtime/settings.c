@@ -732,6 +732,7 @@ void settings_load(void) {
         else if (!strcmp(key, "stamina_drain")) g_settings.stamina_drain = atoi(val);  // (percent)
         else if (!strcmp(key, "infinite_rupees")) g_settings.infinite_rupees = atoi(val) != 0;
         else if (!strcmp(key, "item_multiplier")) g_settings.item_multiplier = atoi(val);
+        else if (!strcmp(key, "link_move_speed")) g_settings.link_move_speed = atoi(val);
         else if (!strcmp(key, "free_sprint")) g_settings.free_sprint = atoi(val) != 0;
         else if (!strcmp(key, "show_all_places")) g_settings.show_all_places = atoi(val) != 0;
         else if (!strcmp(key, "map_clear_rate")) g_settings.map_clear_rate = atoi(val) != 0;
