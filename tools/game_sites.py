@@ -962,6 +962,7 @@ KNOWN = {
         'phys_tick_mt': 0x700012644c,
         'phys_motion_tick': 0x700011f95c,
         'phys_motion_tick_c': 0x70001207cc,
+        'link_move_speed': 0x70012a9558,
         'snd_frame_floor': 0x7001551004,
         'persp_matrix': 0x7000eb4a50,
         'persp_matrix_offset': 0x7000eb4a58,
