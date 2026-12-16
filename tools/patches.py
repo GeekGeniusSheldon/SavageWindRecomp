@@ -1758,6 +1758,7 @@ def _camera_leave(gen, a):
 
 
 PATCHES = {
+    'link_move_speed': _link_move_speed,
     'silent_link': _silent_link,
     'enemy_hp_numbers': _enemy_hp_numbers,
     'hero_soul_wind': _hero_soul_wind,
