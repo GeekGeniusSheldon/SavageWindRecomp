@@ -153,3 +153,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 tools/gen_launch_flags.py --check
+
+  # Game-site patterns, known addresses and instruction replacement contracts (synthetic code; no game files).
+  game_sites:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+      - run: uv run --no-project --with capstone --with unicorn python tools/test_game_sites.py
