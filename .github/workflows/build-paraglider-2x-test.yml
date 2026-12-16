@@ -93,7 +93,7 @@ jobs:
               for entry in sarc.get_files():
                   name = str(entry.name)
                   child = bytes(entry.data)
-                  if name == "Player_Link.baiprog":
+                  if name.endswith("Player_Link.baiprog") and any("GameROMPlayer.sbactorpack" in part for part in path):
                       new_child = modify_aamp(child)
                       writer.files[name] = new_child
                       changed = True
