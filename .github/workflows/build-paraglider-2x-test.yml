@@ -52,7 +52,9 @@ jobs:
                           for key in ("GlideSpeedMax", "Lv2GlideSpeedMax"):
                               param = sinst.params[key]
                               old = float(param.v)
-                              param.v = oead.F32(old * 2.0)
+                              param.v = old * 2.0
+                          if param.type() != oead.aamp.Parameter.Type.F32:
+                              raise RuntimeError(f\"Unexpected AAMP type for {key}: {param.type()}\")
                               found.append((key, old, float(param.v), path))
                   for name, child in pl.lists.items():
                       walk(child, path + (str(name),))
@@ -127,7 +129,7 @@ jobs:
               for entry in sarc.get_files():
                   name = str(entry.name)
                   child = bytes(entry.data)
-                  if name == "Player_Link.baiprog":
+                  if name.endswith("Player_Link.baiprog") and any("GameROMPlayer.sbactorpack" in part for part in path):
                       pio = oead.aamp.ParameterIO.from_binary(yaz0_decode(child))
                       found = []
                       def scan(pl):
