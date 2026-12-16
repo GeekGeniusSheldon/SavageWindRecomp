@@ -38,3 +38,26 @@ jobs:
           PY
       - name: Locate the instruction at cheat offset 0x012A9558
         run: uv run --no-project --with lz4 --with capstone --with unicorn python tools/game_sites.py pattern main 0x70012a9558
+      - name: Disassemble the containing movement function
+        run: |
+          uv run --no-project --with lz4 --with capstone --with unicorn python - <<'PY'
+          import sys
+          sys.path.insert(0, "tools")
+          from nso import Nso
+          from game_sites import Main, MAIN_BASE
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+
+          nso = Nso("main")
+          main = Main(nso)
+          address = MAIN_BASE + 0x012A9558
+          fn = main.function_of(address)
+          print(f"Build: {nso.build_id}")
+          print(f"Target instruction: {main.word(address):08X} at {address:#x}")
+          print(f"Function: {fn[0]:#x}..{fn[1]:#x}" if fn else "No function boundary")
+          start, end = fn if fn else (address - 0x100, address + 0x180)
+          code = bytes(nso.image[start - MAIN_BASE:end - MAIN_BASE])
+          md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+          for ins in md.disasm(code, start):
+              mark = "  <<< TARGET" if ins.address == address else ""
+              print(f"{ins.address:#014x}: {ins.bytes.hex():8s} {ins.mnemonic:8s} {ins.op_str}{mark}")
+          PY
