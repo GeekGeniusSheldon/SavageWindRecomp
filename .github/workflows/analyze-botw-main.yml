@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/analyze-botw-main.yml"
       - "main"
+      - "tools/nso.py"
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,52 +12,72 @@ permissions:
 jobs:
   analyze:
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Decode and inspect NSO
+      - name: Install NSO analysis dependency
+        run: python3 -m pip install --disable-pip-version-check lz4
+      - name: Decode and inspect NSO with the repository loader
         shell: bash
         run: |
           python3 - <<'PY'
-          import struct,zlib,json,os,re
-          p='main'
-          b=open(p,'rb').read()
-          assert b[:4]==b'NSO0', f'Unexpected header: {b[:4]!r}'
-          flags=struct.unpack_from('<I',b,0x0c)[0]
-          segs={}
-          for name,off in [('text',0x10),('rodata',0x20),('data',0x30)]:
-              fo,fs,ms=struct.unpack_from('<III',b,off)
-              raw=b[fo:fo+fs]
-              dec=zlib.decompress(raw) if flags & (1<<{'text':0,'rodata':1,'data':2}[name]) else raw
-              assert len(dec)==ms, (name,len(dec),ms)
-              open(f'{name}.bin','wb').write(dec)
-              segs[name]={'file_offset':fo,'file_size':fs,'memory_size':ms,'compressed':bool(flags&(1<<{'text':0,'rodata':1,'data':2}[name]))}
-          build_id=b[0x48:0x58].hex()
-          print('NSO BUILD ID:',build_id)
-          print('FLAGS:',hex(flags))
-          print('SEGMENTS:',json.dumps(segs,indent=2))
-          # Scan parameter names and relevant gameplay strings.
-          terms=[b'GlideSpeedMax',b'Lv2GlideSpeedMax',b'PlayerParashawlGlide',b'Parashawl',b'Paraglider',b'Glide']
-          for name in ('text','rodata','data'):
-              d=open(f'{name}.bin','rb').read()
+          import json, struct, sys
+          from pathlib import Path
+          sys.path.insert(0, "tools")
+          from nso import Nso
+
+          path = Path("main")
+          nso = Nso(str(path))
+          if nso.build_id[:16].lower() != "cd57b23fa4bbad65":
+              raise SystemExit(f"Unexpected BOTW build ID: {nso.build_id}")
+
+          segments = {}
+          for name, (offset, size) in (
+              ("text", nso.text), ("rodata", nso.rodata), ("data", nso.data)
+          ):
+              decoded = bytes(nso.image[offset:offset + size])
+              if len(decoded) != size:
+                  raise SystemExit(f"{name}: decoded segment length mismatch")
+              Path(f"{name}.bin").write_bytes(decoded)
+              segments[name] = {"memory_offset": hex(offset), "size": size}
+
+          print("NSO BUILD ID:", nso.build_id)
+          print("SEGMENTS:", json.dumps(segments, indent=2))
+
+          terms = [
+              b"GlideSpeedMax", b"Lv2GlideSpeedMax",
+              b"PlayerParashawlGlide", b"Parashawl", b"Paraglider", b"Glide"
+          ]
+          for name in ("text", "rodata", "data"):
+              data = Path(f"{name}.bin").read_bytes()
               for term in terms:
-                  pos=[]; start=0
+                  hits = []
+                  start = 0
                   while True:
-                      i=d.find(term,start)
-                      if i<0: break
-                      pos.append(hex(i)); start=i+1
-                  if pos: print(f'STRING {name} {term.decode()}: {pos[:30]}')
-          # Find exact float encodings in all segments.
-          vals=[('0.02',0.02),('0.35',0.35),('0.002',0.002),('10.0',10.0),('20.0',20.0)]
-          for name in ('text','rodata','data'):
-              d=open(f'{name}.bin','rb').read()
-              for label,v in vals:
-                  needle=struct.pack('<f',v)
-                  poss=[]; start=0
+                      pos = data.find(term, start)
+                      if pos < 0:
+                          break
+                      hits.append(hex(pos))
+                      start = pos + 1
+                  if hits:
+                      print(f"STRING {name} {term.decode()}: {hits[:30]}")
+
+          values = [("0.02", 0.02), ("0.35", 0.35), ("0.002", 0.002),
+                    ("10.0", 10.0), ("20.0", 20.0)]
+          for name in ("text", "rodata", "data"):
+              data = Path(f"{name}.bin").read_bytes()
+              for label, value in values:
+                  needle = struct.pack("<f", value)
+                  hits = []
+                  start = 0
                   while True:
-                      i=d.find(needle,start)
-                      if i<0: break
-                      poss.append(hex(i)); start=i+1
-                  if poss: print(f'FLOAT {name} {label}: {poss[:60]}')
+                      pos = data.find(needle, start)
+                      if pos < 0:
+                          break
+                      hits.append(hex(pos))
+                      start = pos + 1
+                  if hits:
+                      print(f"FLOAT {name} {label}: {hits[:60]}")
           PY
       - name: Disassemble ARM64 code
         run: |
