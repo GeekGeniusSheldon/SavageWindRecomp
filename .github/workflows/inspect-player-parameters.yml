@@ -1,0 +1,69 @@
+name: Inspect Player Parameters and Movement Data
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-player-parameters.yml'
+      - 'main'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Inspect player and parameter accessors
+        run: |
+          uv run --no-project --with lz4 --with capstone python - <<'PY'
+          import sys
+          sys.path.insert(0, "tools")
+          from nso import Nso
+          from game_sites import Main, SITES, MAIN_BASE
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+
+          nso = Nso("main")
+          if nso.build_id[:16].lower() != "cd57b23fa4bbad65":
+              raise SystemExit(f"Unexpected BOTW build: {nso.build_id}")
+          main = Main(nso)
+          md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+          md.detail = True
+          text_off, text_size = nso.text
+          code = bytes(nso.image[text_off:text_off + text_size])
+          all_ins = list(md.disasm(code, MAIN_BASE + text_off))
+          by_name = {s.name: s for s in SITES}
+          wanted = ["player_info", "player_actor", "inst_params_vt", "inst_params_init",
+                    "inst_params_add", "inst_params_add_string", "player_equipment",
+                    "actor_link_alive", "actor_link_copy", "actor_link_assign"]
+          for name in wanted:
+              site = by_name.get(name)
+              if not site:
+                  print(f"\\n{name}: missing")
+                  continue
+              try:
+                  addr, hits = main.locate(site)
+              except Exception as e:
+                  print(f"\\n{name}: locate failed: {e}")
+                  continue
+              print(f"\\n===== {name}: {addr:#x} (matches={hits}, kind={site.kind}) =====")
+              if not addr or hits != 1:
+                  continue
+              fn = main.function_of(addr)
+              if not fn:
+                  print("No function boundary")
+                  continue
+              start, end = fn
+              print(f"Function: {start:#x}..{end:#x}")
+              for ins in md.disasm(bytes(nso.image[start-MAIN_BASE:end-MAIN_BASE]), start):
+                  print(f"{ins.address:#014x}: {ins.bytes.hex():8s} {ins.mnemonic:8s} {ins.op_str}")
+              calls = [ins for ins in all_ins if ins.mnemonic == "bl" and ins.operands and
+                       ins.operands[0].type == 2 and ins.operands[0].imm == start]
+              print(f"Direct BL callers: {len(calls)}")
+              for ins in calls[:40]:
+                  print(f"  {ins.address:#x}: {ins.op_str}")
+          PY
