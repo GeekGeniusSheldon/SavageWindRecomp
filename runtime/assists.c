@@ -14,8 +14,8 @@
 float rt_link_move_speed(float original) {
     static const float multipliers[] = {1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f};
     int choice = g_settings.link_move_speed;
-    return choice >= 0 && choice < (int)(sizeof multipliers / sizeof multipliers[0])
-         ? original * multipliers[choice] : original;
+    if (choice <= 0 || choice >= (int)(sizeof multipliers / sizeof multipliers[0])) return original;
+    return original * multipliers[choice];
 }
 
 static uint64_t link_damage_ns;
