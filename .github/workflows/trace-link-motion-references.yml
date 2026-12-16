@@ -1,0 +1,91 @@
+name: Trace Link Motion Function References
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/trace-link-motion-references.yml'
+      - 'main'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Trace code and data references to Link motion function
+        run: |
+          uv run --no-project --with lz4 --with capstone python - <<'PY'
+          import struct
+          from tools.nso import Nso
+          from tools.game_sites import Main, MAIN_BASE
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+
+          nso = Nso("main")
+          if nso.build_id[:16].lower() != "cd57b23fa4bbad65":
+              raise SystemExit(f"Unexpected BOTW build: {nso.build_id}")
+          main = Main(nso)
+          target_off = 0x012A9428
+          target = MAIN_BASE + target_off
+          image = bytes(nso.image)
+          print(f"Build: {nso.build_id}")
+          print(f"Target function: {target:#x} (image offset {target_off:#x})")
+          print(f"Function bounds: {main.function_of(target)}")
+
+          # Function pointers in tables are commonly stored as image-relative 32-bit offsets
+          # or absolute 64-bit guest addresses. Report every exact occurrence.
+          for label, needle in (
+              ("u64 guest address", struct.pack("<Q", target)),
+              ("u64 image offset", struct.pack("<Q", target_off)),
+              ("u32 image offset", struct.pack("<I", target_off)),
+          ):
+              hits, pos = [], 0
+              while True:
+                  pos = image.find(needle, pos)
+                  if pos < 0: break
+                  hits.append(pos)
+                  pos += 1
+              print(f"\\n{label}: {len(hits)} reference(s)")
+              for off in hits[:100]:
+                  print(f"  image+{off:#x} (guest {MAIN_BASE + off:#x})")
+
+          # Scan instructions for ADRP+ADD address materialisation of the function or its
+          # containing page. This catches references that a direct BL scan misses.
+          text_off, text_size = nso.text
+          code = bytes(nso.image[text_off:text_off + text_size])
+          md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+          md.detail = True
+          page = target & ~0xfff
+          insns = list(md.disasm(code, MAIN_BASE + text_off))
+          regs = {}
+          matches = []
+          for ins in insns:
+              if ins.mnemonic == "adrp" and len(ins.operands) >= 2:
+                  reg = ins.reg_name(ins.operands[0].reg)
+                  imm = ins.operands[1].imm
+                  regs[reg] = imm
+              elif ins.mnemonic == "add" and len(ins.operands) >= 3:
+                  dst = ins.reg_name(ins.operands[0].reg)
+                  src = ins.reg_name(ins.operands[1].reg)
+                  if src in regs and ins.operands[2].type == 2:
+                      value = regs[src] + ins.operands[2].imm
+                      if value in (target, page):
+                          matches.append((ins.address, value, ins.mnemonic, ins.op_str))
+                  if dst in regs and dst != src:
+                      regs.pop(dst, None)
+              else:
+                  # A register can be overwritten by any instruction writing it.
+                  if ins.operands and ins.operands[0].type == 1:
+                      dst = ins.reg_name(ins.operands[0].reg)
+                      if ins.mnemonic not in ("ldr", "ldur", "mov") or dst not in regs:
+                          regs.pop(dst, None)
+          print(f"\\nADRP+ADD code references: {len(matches)}")
+          for addr, value, mnemonic, op in matches[:100]:
+              fn = main.function_of(addr)
+              print(f"  {addr:#x}: {mnemonic} {op} -> {value:#x}; function={fn}")
+          PY
