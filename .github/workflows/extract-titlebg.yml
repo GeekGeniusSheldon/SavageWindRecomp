@@ -87,6 +87,26 @@ jobs:
           PY
           python extract.py
 
+      - name: Decode PlayerLink AAMP parameters
+        shell: bash
+        run: |
+          python - <<'PY'
+          import pathlib, sys
+          import oead
+
+          matches = list(pathlib.Path("extracted/baiprog").rglob("Player_Link.baiprog"))
+          if len(matches) != 1:
+              sys.exit(f"Expected exactly one Player_Link.baiprog, found {len(matches)}")
+          source = matches[0]
+          pio = oead.aamp.ParameterIO.from_binary(source.read_bytes())
+          out = pathlib.Path("extracted/analysis/Player_Link.baiprog.yaml")
+          out.parent.mkdir(parents=True, exist_ok=True)
+          out.write_text(pio.to_text(), encoding="utf-8")
+          print(f"AAMP parsed: {source}")
+          print(f"Version: {pio.version}; type: {pio.type}")
+          print(f"YAML report: {out}; bytes: {out.stat().st_size}")
+          PY
+
       - name: Upload extracted resources
         uses: actions/upload-artifact@v4
         with:
