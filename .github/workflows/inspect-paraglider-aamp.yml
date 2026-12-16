@@ -42,7 +42,16 @@ jobs:
                       print("PIO_TYPE", pio.type, "VERSION", pio.version)
                       print("PIO_OBJECTS", [(str(k), k.hash) for k in pio.objects.keys()])
                       print("PIO_LISTS", [(str(k), k.hash) for k in pio.lists.keys()])
-                      print("YAML_HEAD\\n", pio.to_text()[:12000])
+                      root = pio.lists["param_root"]
+                      print("ROOT_LISTS_COUNT", len(root.lists))
+                      print("AI_35_PRESENT", "AI_35" in root.lists)
+                      action = root.lists["AI_35"]
+                      print("AI35_OBJECTS", [(str(k), k.hash) for k in action.objects.keys()])
+                      sinst = action.objects["SInst"]
+                      print("SINST_PARAMS", [(str(k), k.hash) for k in sinst.params.keys()])
+                      for key in ("GlideSpeedMax", "Lv2GlideSpeedMax", "WindScale", "OverSpeedDec", "GlideRotSpeed"):
+                          p = sinst.params[key]
+                          print("PARAM", key, "TYPE", type(p).__name__, "VALUE", p.v)
                       return True
                   if dec(child)[:4] == b"SARC":
                       if find(child, path + (name,)):
