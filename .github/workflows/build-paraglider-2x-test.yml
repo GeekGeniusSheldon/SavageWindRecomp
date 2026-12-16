@@ -53,8 +53,8 @@ jobs:
                               param = sinst.params[key]
                               old = float(param.v)
                               param.v = old * 2.0
-                          if param.type() != oead.aamp.Parameter.Type.F32:
-                              raise RuntimeError(f\"Unexpected AAMP type for {key}: {param.type()}\")
+                              if param.type() != oead.aamp.Parameter.Type.F32:
+                                  raise RuntimeError(f"Unexpected AAMP type for {key}: {param.type()}")
                               found.append((key, old, float(param.v), path))
                   for name, child in pl.lists.items():
                       walk(child, path + (str(name),))
