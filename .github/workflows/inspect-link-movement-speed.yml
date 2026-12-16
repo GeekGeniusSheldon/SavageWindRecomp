@@ -22,7 +22,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
       - name: Verify uploaded BOTW main
         run: |
-          python3 - <<'PY'
+          uv run --no-project --with lz4 python - <<'PY'
           import hashlib
           from pathlib import Path
           from tools.nso import Nso
