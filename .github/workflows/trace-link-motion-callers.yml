@@ -1,0 +1,58 @@
+name: Trace Link Motion Function Callers
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/trace-link-motion-callers.yml'
+      - 'main'
+
+permissions:
+  contents: read
+
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - name: Find direct callers of the target function
+        run: |
+          uv run --no-project --with lz4 --with capstone python - <<'PY'
+          import sys
+          sys.path.insert(0, "tools")
+          from nso import Nso
+          from game_sites import Main, MAIN_BASE
+          from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
+
+          nso = Nso("main")
+          if nso.build_id[:16].lower() != "cd57b23fa4bbad65":
+              raise SystemExit(f"Unexpected BOTW build: {nso.build_id}")
+          main = Main(nso)
+          target = MAIN_BASE + 0x012A9428
+          md = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+          text_off, text_size = nso.text
+          code = bytes(nso.image[text_off:text_off + text_size])
+          hits = []
+          for ins in md.disasm(code, MAIN_BASE + text_off):
+              if ins.mnemonic == "bl" and ins.operands and ins.operands[0].type == 2:
+                  if ins.operands[0].imm == target:
+                      hits.append(ins.address)
+          print(f"Build: {nso.build_id}")
+          print(f"Target function: {target:#x}")
+          print(f"Direct BL callers: {len(hits)}")
+          for call in hits:
+              fn = main.function_of(call)
+              print(f"\\nCALL at {call:#x}; caller function {fn}")
+              if fn:
+                  start, end = fn
+                  chunk = bytes(nso.image[start - MAIN_BASE:end - MAIN_BASE])
+                  for ins in md.disasm(chunk, start):
+                      if abs(ins.address - call) <= 0x20:
+                          mark = "  <<< CALL" if ins.address == call else ""
+                          print(f"{ins.address:#014x}: {ins.bytes.hex():8s} {ins.mnemonic:8s} {ins.op_str}{mark}")
+          if not hits:
+              print("No direct BL references; function may be called indirectly or via a thunk.")
+          PY
