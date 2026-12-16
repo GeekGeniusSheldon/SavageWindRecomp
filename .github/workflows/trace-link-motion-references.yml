@@ -35,7 +35,6 @@ jobs:
           image = bytes(nso.image)
           print(f"Build: {nso.build_id}")
           print(f"Target function: {target:#x} (image offset {target_off:#x})")
-          print(f"Function bounds: {main.function_of(target)}")
 
           # Function pointers in tables are commonly stored as image-relative 32-bit offsets
           # or absolute 64-bit guest addresses. Report every exact occurrence.
@@ -86,6 +85,5 @@ jobs:
                           regs.pop(dst, None)
           print(f"\\nADRP+ADD code references: {len(matches)}")
           for addr, value, mnemonic, op in matches[:100]:
-              fn = main.function_of(addr)
-              print(f"  {addr:#x}: {mnemonic} {op} -> {value:#x}; function={fn}")
+              print(f"  {addr:#x}: {mnemonic} {op} -> {value:#x}")
           PY
