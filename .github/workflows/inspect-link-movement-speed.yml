@@ -1,6 +1,13 @@
 name: Inspect Link Movement Speed Site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'main'
+      - '.github/workflows/inspect-link-movement-speed.yml'
+      - 'tools/game_sites.py'
+      - 'tools/nso.py'
   workflow_dispatch:
 
 permissions:
@@ -25,7 +32,7 @@ jobs:
           print(f"SHA256: {hashlib.sha256(data).hexdigest()}")
           nso = Nso(str(p))
           print(f"NSO build ID: {nso.build_id}")
-          print(f"Expected BOTW 1.9.0: cd57b23fa4bbad65")
+          print("Expected BOTW 1.9.0: cd57b23fa4bbad65")
           if nso.build_id[:16].lower() != "cd57b23fa4bbad65":
               raise SystemExit("ERROR: uploaded main is not the expected BOTW 1.9.0 build")
           PY
