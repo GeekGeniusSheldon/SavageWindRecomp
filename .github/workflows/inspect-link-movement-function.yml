@@ -21,7 +21,7 @@ jobs:
       - name: Disassemble Link movement speed function
         run: |
           uv run --no-project --with lz4 --with capstone --with unicorn python - <<'PY'
-          from nso import Nso
+          import sys\n          sys.path.insert(0, "tools")\n          from nso import Nso
           from game_sites import Main, MAIN_BASE
           from capstone import Cs, CS_ARCH_ARM64, CS_MODE_ARM
 
