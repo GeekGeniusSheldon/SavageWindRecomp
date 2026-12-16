@@ -1,0 +1,186 @@
+name: Build paraglider 2x test patch
+
+on:
+  push:
+    paths:
+      - ".github/workflows/build-paraglider-2x-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download and verify BOTW 1.9.0 TitleBG.pack
+        run: |
+          curl -fL --retry 3 "https://github.com/GeekGeniusSheldon/SavageWindRecomp/releases/download/6/TitleBG.pack" -o TitleBG.pack
+          echo "a5bd40928b1de792df05e2492a4928718452f6e4457502b6c21e9e3aad2fd44b  TitleBG.pack" | sha256sum -c -
+
+      - name: Install archive and patch tools
+        run: |
+          python -m pip install oead
+          sudo apt-get update
+          sudo apt-get install -y xdelta3
+
+      - name: Modify only PlayerParashawlGlide and verify round trip
+        run: |
+          cat > build_patch.py <<'PY'
+          import pathlib, hashlib, sys
+          import oead
+
+          def yaz0_decode(data):
+              return bytes(oead.yaz0.decompress(data)) if data[:4] == b"Yaz0" else data
+
+          def yaz0_encode(data, was_compressed):
+              return bytes(oead.yaz0.compress(data)) if was_compressed else data
+
+          def modify_aamp(data):
+              compressed = data[:4] == b"Yaz0"
+              raw = yaz0_decode(data)
+              pio = oead.aamp.ParameterIO.from_binary(raw)
+              found = []
+
+              def walk(pl, path=()):
+                  if "Def" in pl.objects:
+                      definition = pl.objects["Def"]
+                      cls = str(definition.params["ClassName"].v) if "ClassName" in definition.params else ""
+                      if cls == "PlayerParashawlGlide":
+                          sinst = pl.objects["SInst"]
+                          for key in ("GlideSpeedMax", "Lv2GlideSpeedMax"):
+                              param = sinst.params[key]
+                              old = float(param.v)
+                              param.v = oead.F32(old * 2.0)
+                              found.append((key, old, float(param.v), path))
+                  for name, child in pl.lists.items():
+                      walk(child, path + (str(name),))
+
+              for name, root in pio.lists.items():
+                  walk(root, (str(name),))
+
+              if len(found) != 2:
+                  raise RuntimeError(f"Expected exactly two target parameters in PlayerParashawlGlide, got {found}")
+              new_raw = bytes(pio.to_binary())
+              # Re-open the serialized AAMP and prove both values survived.
+              check = oead.aamp.ParameterIO.from_binary(new_raw)
+              checked = []
+              def verify(pl):
+                  if "Def" in pl.objects:
+                      d = pl.objects["Def"]
+                      cls = str(d.params["ClassName"].v) if "ClassName" in d.params else ""
+                      if cls == "PlayerParashawlGlide":
+                          si = pl.objects["SInst"]
+                          checked.extend((k, float(si.params[k].v)) for k in ("GlideSpeedMax", "Lv2GlideSpeedMax"))
+                  for child in pl.lists.values():
+                      verify(child)
+              for root in check.lists.values():
+                  verify(root)
+              if len(checked) != 2 or any(abs(v - old * 2.0) > 1e-6 for (_, old, _, _), (_, v) in zip(found, checked)):
+                  raise RuntimeError(f"AAMP serialization verification failed: {checked}")
+              print("AAMP_MODIFIED", found)
+              return yaz0_encode(new_raw, compressed)
+
+          def transform_sarc(data, path=()):
+              was_compressed = data[:4] == b"Yaz0"
+              raw = yaz0_decode(data)
+              if raw[:4] != b"SARC":
+                  return data, False
+              sarc = oead.Sarc(raw)
+              writer = oead.SarcWriter.from_sarc(sarc)
+              changed = False
+              for entry in sarc.get_files():
+                  name = str(entry.name)
+                  child = bytes(entry.data)
+                  if name == "Player_Link.baiprog":
+                      new_child = modify_aamp(child)
+                      writer.files[name] = new_child
+                      changed = True
+                      print("MODIFIED_PATH", "/".join(path + (name,)))
+                  elif child[:4] in (b"SARC", b"Yaz0"):
+                      new_child, child_changed = transform_sarc(child, path + (name,))
+                      if child_changed:
+                          writer.files[name] = new_child
+                          changed = True
+              if not changed:
+                  return data, False
+              rebuilt = bytes(writer.write()[1])
+              return yaz0_encode(rebuilt, was_compressed), True
+
+          source = pathlib.Path("TitleBG.pack").read_bytes()
+          modified, changed = transform_sarc(source, ("TitleBG.pack",))
+          if not changed:
+              raise RuntimeError("No nested archive was modified")
+          pathlib.Path("TitleBG-2x.pack").write_bytes(modified)
+          print("ORIGINAL_BYTES", len(source), "MODIFIED_BYTES", len(modified))
+          print("ORIGINAL_SHA256", hashlib.sha256(source).hexdigest())
+          print("MODIFIED_SHA256", hashlib.sha256(modified).hexdigest())
+
+          # Validate the complete rebuilt pack and locate the modified AAMP once more.
+          def validate(data, path=()):
+              raw = yaz0_decode(data)
+              if raw[:4] != b"SARC":
+                  return []
+              out = []
+              sarc = oead.Sarc(raw)
+              for entry in sarc.get_files():
+                  name = str(entry.name)
+                  child = bytes(entry.data)
+                  if name == "Player_Link.baiprog":
+                      pio = oead.aamp.ParameterIO.from_binary(yaz0_decode(child))
+                      found = []
+                      def scan(pl):
+                          if "Def" in pl.objects:
+                              d=pl.objects["Def"]
+                              if "ClassName" in d.params and str(d.params["ClassName"].v)=="PlayerParashawlGlide":
+                                  si=pl.objects["SInst"]
+                                  found.extend((k,float(si.params[k].v)) for k in ("GlideSpeedMax","Lv2GlideSpeedMax"))
+                          for v in pl.lists.values(): scan(v)
+                      for v in pio.lists.values(): scan(v)
+                      if found: out.append((path+(name,),found))
+                  elif child[:4] in (b"SARC",b"Yaz0"):
+                      out.extend(validate(child,path+(name,)))
+              return out
+          matches=validate(modified,("TitleBG.pack",))
+          if not matches:
+              raise RuntimeError("Modified paraglider AAMP not found in rebuilt TitleBG.pack")
+          print("REBUILT_VALIDATION", matches)
+          PY
+          python build_patch.py
+
+      - name: Create and verify xdelta patch
+        run: |
+          xdelta3 -e -s TitleBG.pack TitleBG-2x.pack output.xdelta
+          xdelta3 -d -s TitleBG.pack output.xdelta TitleBG-rebuilt.pack
+          cmp TitleBG-2x.pack TitleBG-rebuilt.pack
+          mkdir -p output
+          mv output.xdelta output/Paraglider-Speed-2x-Test.xdelta
+          cat > output/README.txt <<'TXT'
+          BOTW 1.9.0 / SavageWind - Paraglider 2x TEST PATCH
+
+          This is a delta patch, not a game file. It does not contain a complete TitleBG.pack.
+          It is made for the exact original TitleBG.pack with SHA-256:
+          a5bd40928b1de792df05e2492a4928718452f6e4457502b6c21e9e3aad2fd44b
+
+          It changes only the PlayerParashawlGlide action's two parameters:
+          GlideSpeedMax: 0.02 -> 0.04
+          Lv2GlideSpeedMax: 0.35 -> 0.70
+
+          This is an experimental parameter test, not a verified 2x in-game speed result.
+          To use it, apply the xdelta3 patch to your own matching TitleBG.pack, then place
+          the resulting file at:
+          mods/Paraglider-Speed-2x-Test/romfs/Pack/TitleBG.pack
+
+          Do not use with another game version or a different TitleBG.pack.
+          Back up the original file and saves first.
+          TXT
+          sha256sum output/*
+
+      - name: Upload patch only (no game archive)
+        uses: actions/upload-artifact@v4
+        with:
+          name: paraglider-speed-2x-test-patch
+          path: output/
+          if-no-files-found: error
+          retention-days: 30
