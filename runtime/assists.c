@@ -9,6 +9,15 @@
 #include "settings.h"
 #include "rt.h"
 
+// BOTW 1.9.0: the Link Move update reads its base movement coefficient from [x19 + 0x104].
+// The patch re-reads that original value every update, then applies the selected multiplier (never compounds).
+float rt_link_move_speed(float original) {
+    static const float multipliers[] = {1.0f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f};
+    int choice = g_settings.link_move_speed;
+    return choice >= 0 && choice < (int)(sizeof multipliers / sizeof multipliers[0])
+         ? original * multipliers[choice] : original;
+}
+
 static uint64_t link_damage_ns;
 RT_ON_RESET(assists_reset) { __atomic_store_n(&link_damage_ns, 0, __ATOMIC_RELAXED); }
 uint64_t rt_link_damage_ns(void) { return __atomic_load_n(&link_damage_ns, __ATOMIC_RELAXED); }
