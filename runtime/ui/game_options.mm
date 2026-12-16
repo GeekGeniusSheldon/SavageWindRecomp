@@ -1776,6 +1776,15 @@ void build_items(void) {
                            },
                            [](const Item &, int x) { g_settings.game_speed = speeds[x]; }, 2));
     }
+    {
+        static const char *const move_speed_names[] = {"1x", "2x", "3x", "4x", "6x", "8x"};
+        v.push_back(choice(P_ACCESS, "Link movement speed",
+                           "Multiplies Link's normal ground movement speed. Changes take effect at once.",
+                           [](const Item &) { return N(move_speed_names); },
+                           [](const Item &, int x) { return tr(move_speed_names[x]); },
+                           [](const Item &) { return g_settings.link_move_speed; },
+                           [](const Item &, int x) { g_settings.link_move_speed = x; }, 0));
+    }
     v.push_back(toggle(P_ACCESS, "One-hit kill", "Enemies go down in one hit.",
                        [](const Item &) { return (int)g_settings.one_hit_kill; },
                        [](const Item &, int x) { g_settings.one_hit_kill = x; }, 0));
