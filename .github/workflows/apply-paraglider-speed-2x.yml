@@ -1,0 +1,79 @@
+name: Apply paraglider 2x patch to local BOTW files
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  apply:
+    # This must run on your own Windows PC because GitHub-hosted runners
+    # cannot access D:\Savage Wind on your computer.
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 10
+    steps:
+      - name: Check local original file
+        shell: pwsh
+        run: |
+          $source = 'D:\Savage Wind\extracted\romfs\Pack\TitleBG.pack'
+          if (-not (Test-Path -LiteralPath $source -PathType Leaf)) {
+            throw "Original file not found: $source"
+          }
+          $hash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLower()
+          $expected = 'a5bd40928b1de792df05e2492a4928718452f6e4457502b6c21e9e3aad2fd44b'
+          Write-Host "Original SHA256: $hash"
+          if ($hash -ne $expected) {
+            throw "SHA256 mismatch. Nothing was changed."
+          }
+
+      - name: Download the verified 2x delta patch
+        uses: actions/download-artifact@v4
+        with:
+          name: paraglider-speed-2x-test-patch
+          path: patch
+          run-id: 49820514815
+          github-token: ${{ github.token }}
+
+      - name: Download xdelta3
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/jmacd/xdelta/releases/download/v3.2.2/xdelta3-3.2.2-windows-x86_64.zip'
+          Invoke-WebRequest -Uri $url -OutFile xdelta3.zip
+          $expectedZipHash = 'd48f7651d86b78fdca397057b46601f89131f37219675df736db70af44ec3379'
+          $actualZipHash = (Get-FileHash .\xdelta3.zip -Algorithm SHA256).Hash.ToLower()
+          if ($actualZipHash -ne $expectedZipHash) {
+            throw "xdelta3 archive SHA256 mismatch: $actualZipHash"
+          }
+          Expand-Archive .\xdelta3.zip -DestinationPath .\xdelta3 -Force
+          $exe = Get-ChildItem .\xdelta3 -Filter xdelta3.exe -Recurse | Select-Object -First 1
+          if (-not $exe) { throw 'xdelta3.exe not found in official archive.' }
+          "XDELTA_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Apply patch and install the MOD
+        shell: pwsh
+        run: |
+          $source = 'D:\Savage Wind\extracted\romfs\Pack\TitleBG.pack'
+          $patch = Join-Path $PWD 'patch\Paraglider-Speed-2x-Test.xdelta'
+          $targetDir = 'D:\Savage Wind\mods\Paraglider-Speed-2x-Test\romfs\Pack'
+          $target = Join-Path $targetDir 'TitleBG.pack'
+          if (-not (Test-Path -LiteralPath $patch -PathType Leaf)) {
+            throw "Patch file missing: $patch"
+          }
+          New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
+          if (Test-Path -LiteralPath $target) {
+            $backup = "$target.bak-$(Get-Date -Format yyyyMMdd-HHmmss)"
+            Copy-Item -LiteralPath $target -Destination $backup
+            Write-Host "Existing MOD file backed up to: $backup"
+          }
+          & $env:XDELTA_EXE -d -s $source $patch $target
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $target -PathType Leaf)) {
+            throw "xdelta3 failed with exit code $LASTEXITCODE"
+          }
+          $outHash = (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLower()
+          $srcHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLower()
+          if ($outHash -eq $srcHash) { throw 'Output is identical to source; patch did not change the file.' }
+          Write-Host "MOD TitleBG.pack SHA256: $outHash"
+          Write-Host "Installed to: $target"
+          Write-Host 'Patch applied. Enable Paraglider-Speed-2x-Test in SavageWind Mods.'
