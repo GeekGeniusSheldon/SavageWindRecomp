@@ -1781,3 +1781,5 @@ T("SWMM+'s mods are off on the Mods page, so Play doesn't load the pack.", "Los 
 T("Downloaded from the author's GameBanana page and converted on your PC by SWMM+: nothing of them comes with Savage Wind. Licence: CC BY-NC-ND 4.0.", "Se descargan de la página de GameBanana del autor y SWMM+ los convierte en tu PC: nada de ellos viene con Savage Wind. Licencia: CC BY-NC-ND 4.0.")
 T("Link movement speed", "Velocidad de movimiento de Link")
 T("Multiplies Link's normal ground movement speed. Changes take effect at once.", "Multiplica la velocidad de movimiento normal de Link en tierra. Los cambios se aplican al instante.")
+T("Link movement speed", "Velocidad de movimiento de Link")
+T("Multiplies Link's normal ground movement speed. Changes take effect at once.", "Multiplica la velocidad de movimiento normal de Link en tierra. Los cambios se aplican al instante.")
