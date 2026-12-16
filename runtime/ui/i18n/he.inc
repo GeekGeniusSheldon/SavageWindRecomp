@@ -1781,3 +1781,5 @@ T("SWMM+'s mods are off on the Mods page, so Play doesn't load the pack.", "המ
 T("Downloaded from the author's GameBanana page and converted on your PC by SWMM+: nothing of them comes with Savage Wind. Licence: CC BY-NC-ND 4.0.", "מורדים מדף ה-GameBanana של היוצר ומומרים במחשב שלך על ידי SWMM+: שום דבר מהם לא מגיע עם Savage Wind. רישיון: CC BY-NC-ND 4.0.")
 T("Link movement speed", "מהירות התנועה של לינק")
 T("Multiplies Link's normal ground movement speed. Changes take effect at once.", "מכפיל את מהירות התנועה הרגילה של לינק על הקרקע. השינויים חלים מיד.")
+T("Link movement speed", "מהירות התנועה של לינק")
+T("Multiplies Link's normal ground movement speed. Changes take effect at once.", "מכפיל את מהירות התנועה הרגילה של לינק על הקרקע. השינויים חלים מיד.")
