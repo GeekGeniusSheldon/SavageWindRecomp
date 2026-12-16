@@ -1,4 +1,5 @@
 name: Inspect BOTW paraglider AAMP API
+# Re-run the TitleBG.pack probe when its analysis logic changes.
 
 on:
   push:
