@@ -227,6 +227,8 @@ SITES = [
          '34000009/ff00001f aa1f03e8', 0),
     Site('phys_motion_tick_c', 'code', '39403748 11000508 39003748 12000509 35000009/ff00001f 12000d09 '
          '34000009/ff00001f aa1f03e8', 0),
+    # Link's ground movement coefficient: the game's LDR replaced by the 2x/4x/8x FMOV cheat at 0x012a9558.
+    Site('link_move_speed', 'code', 'bd410660', 0),
     # a keyframed body's angular velocity toward its target (tools/patches.py _kf_angle): the call that takes the angle
     # of the turn left (hkQuaternion::getAngle, 2 acos(|w|))
     # a player demo move's arrival test (tools/patches.py _demo_move_arrive): the distance left against the body's speed
