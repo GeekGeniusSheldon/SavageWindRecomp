@@ -41,6 +41,8 @@ Settings g_settings = {
     .colour_vision_strength = COLOUR_VISION_STRENGTH_DEFAULT,
     .weapon_wear = 100,
     .item_multiplier = 1,
+    .link_move_speed = 0,  // (Cheats > Link movement speed: 1x, the game's own)
+    .glide_speed = 0,      // (Cheats > Glide speed: 1x)
     .upscaler = UPSCALE_DEFAULT,  // (Off: the window's resolution; MetalFX on macOS)
     .upscale_quality = UPQ_QUALITY,
     .game_fxaa = true,
@@ -162,6 +164,8 @@ const char *const g_weather_keys[WEATHER_COUNT] = {"game", "no_rain", "no_storms
                                                    "heavy_rain", "snow", "heavy_snow", "thunderstorm", "thunder_rain",
                                                    "sun_shower"};  // (weather; settings.h)
 const char *const g_colour_vision_keys[COLOUR_VISION_COUNT] = {"off", "protanopia", "deuteranopia", "tritanopia"};
+// Cheats > Link movement speed and Glide speed (settings.h CHEAT_SPEED_FACTORS): the row texts of both, the same steps
+const char *const g_cheat_speed_names[CHEAT_SPEED_COUNT] = {"1x", "1.3x", "1.5x", "2x", "3x", "5x", "8x"};
 static const char *const k_icons[ICONS_COUNT] = {"auto", "keyboard", "xbox", "playstation", "nintendo", "steamdeck"};
 const char *const g_motion_source_keys[MOTION_SOURCE_COUNT] = {"auto", "controller", "dsu", "off"};
 
@@ -731,6 +735,8 @@ void settings_load(void) {
         else if (!strcmp(key, "stamina_drain")) g_settings.stamina_drain = atoi(val);  // (percent)
         else if (!strcmp(key, "infinite_rupees")) g_settings.infinite_rupees = atoi(val) != 0;
         else if (!strcmp(key, "item_multiplier")) g_settings.item_multiplier = atoi(val);
+        else if (!strcmp(key, "link_move_speed")) g_settings.link_move_speed = atoi(val);
+        else if (!strcmp(key, "glide_speed")) g_settings.glide_speed = atoi(val);
         else if (!strcmp(key, "free_sprint")) g_settings.free_sprint = atoi(val) != 0;
         else if (!strcmp(key, "show_all_places")) g_settings.show_all_places = atoi(val) != 0;
         else if (!strcmp(key, "map_clear_rate")) g_settings.map_clear_rate = atoi(val) != 0;
@@ -919,6 +925,8 @@ void settings_load(void) {
     if (g_settings.no_weapon_wear) g_settings.weapon_wear = 0;  // (Unbreakable weapons is Weapon wear's Fairy, 0x)
     if (g_settings.item_multiplier != 2 && g_settings.item_multiplier != 4 && g_settings.item_multiplier != 8)
         g_settings.item_multiplier = 1;
+    if (g_settings.link_move_speed < 0 || g_settings.link_move_speed >= CHEAT_SPEED_COUNT) g_settings.link_move_speed = 0;
+    if (g_settings.glide_speed < 0 || g_settings.glide_speed >= CHEAT_SPEED_COUNT) g_settings.glide_speed = 0;
 #undef CLAMP
     for (int i = 0; i < 2; i++)
         if (!(g_settings.stick_deadzone[i] >= 0 && g_settings.stick_deadzone[i] <= 0.5f))
@@ -1121,6 +1129,8 @@ bool settings_save_to(const char *path) {
     fprintf(f, "stamina_drain = %d\n", g_settings.stamina_drain);
     fprintf(f, "infinite_rupees = %d\n", g_settings.infinite_rupees);
     fprintf(f, "item_multiplier = %d\n", g_settings.item_multiplier);
+    fprintf(f, "link_move_speed = %d\n", g_settings.link_move_speed);
+    fprintf(f, "glide_speed = %d\n", g_settings.glide_speed);
     fprintf(f, "free_sprint = %d\n", g_settings.free_sprint);
     fprintf(f, "show_all_places = %d\n", g_settings.show_all_places);
     fprintf(f, "map_clear_rate = %d\n", g_settings.map_clear_rate);

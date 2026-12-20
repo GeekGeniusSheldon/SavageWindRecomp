@@ -9,6 +9,27 @@
 #include "settings.h"
 #include "rt.h"
 
+// Cheats > Link movement speed (tools/patches.py _link_move_speed): the Link Move update reads its base movement
+// coefficient from [x19 + 0x104]; the patch re-reads that live value every update and scales it here, so the game's own
+// modifiers (a slope, deep snow, shallow water, a carried object) still apply on top. The game's value is read again
+// each time, so the multiplier never compounds.
+float rt_link_move_speed(float original) {
+    static const float factors[] = CHEAT_SPEED_FACTORS;
+    int i = g_settings.link_move_speed;
+    if (i <= 0 || i >= CHEAT_SPEED_COUNT) return original;
+    return original * factors[i];
+}
+
+// Cheats > Glide speed (tools/patches.py _glide_speed): the paraglider's stick-gated update works out a target
+// horizontal velocity, component by component, as the speed factor times the stick's curve value. The patch multiplies
+// each of those two targets here. At 1x the product is returned unchanged, bit for bit.
+float rt_glide_speed(float v) {
+    static const float factors[] = CHEAT_SPEED_FACTORS;
+    int i = g_settings.glide_speed;
+    if (i <= 0 || i >= CHEAT_SPEED_COUNT) return v;
+    return v * factors[i];
+}
+
 static uint64_t link_damage_ns;
 RT_ON_RESET(assists_reset) { __atomic_store_n(&link_damage_ns, 0, __ATOMIC_RELAXED); }
 uint64_t rt_link_damage_ns(void) { return __atomic_load_n(&link_damage_ns, __ATOMIC_RELAXED); }

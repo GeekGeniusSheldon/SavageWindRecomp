@@ -1795,6 +1795,13 @@ static void tab_gameplay(void) {
     if (opt_button("Restore the game's defaults", "Sets these options back to the game's own defaults."))
         game_opt_defaults();
     opt_section("Savage Wind");
+    // Cheats > Link movement speed and Glide speed (settings.h CHEAT_SPEED_FACTORS): the same two rows as the F1
+    // menu's Cheats page, each off (1x) until it is picked.
+    opt_dropdown("Link movement speed", &g_settings.link_move_speed, g_cheat_speed_names, CHEAT_SPEED_COUNT, 0,
+                 "Link's own movement speed, as a multiple of the game's. Slopes, deep snow and shallow water still "
+                 "count. Takes effect at once.");
+    opt_dropdown("Glide speed", &g_settings.glide_speed, g_cheat_speed_names, CHEAT_SPEED_COUNT, 0,
+                 "The paraglider's horizontal speed, as a multiple of the game's.");
     if (g_page_in_game) {
         int64_t ps = current_play_seconds();
         if (ps >= 0) {

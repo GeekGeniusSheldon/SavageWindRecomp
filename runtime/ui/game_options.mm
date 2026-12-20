@@ -107,8 +107,8 @@ struct Entry {           // the game's option entry (0x30)
 static_assert(sizeof(Entry) == 0x30);
 enum { KIND_TOGGLE = 0, KIND_CHOICE = 1, KIND_BUTTON = 2 };
 
-enum Page { P_MAIN, P_GAMEPLAY, P_VIDEO, P_COLOUR, P_AUDIO, P_CONTROLS, P_BINDS, P_LANGUAGE, P_ACCESS, P_VIDEO_ADV, P_HDR,
-            P_HUD, P_ACHIEVEMENTS, P_COUNT };
+enum Page { P_MAIN, P_GAMEPLAY, P_VIDEO, P_COLOUR, P_AUDIO, P_CONTROLS, P_BINDS, P_LANGUAGE, P_ACCESS, P_CHEATS,
+            P_VIDEO_ADV, P_HDR, P_HUD, P_ACHIEVEMENTS, P_COUNT };
 // A_FIXED: a greyed row for an input that can never be rebound (Item.arg: 0 Esc, 1 F2); A_BIND: Item.arg is a binding slot (an input, or BIND_ACTION + an action); the next key, mouse button or controller button binds it
 enum Action { A_NONE, A_PAGE, A_BIND, A_BINDS_HEADER, A_RESET_BINDS, A_RESTART, A_QUIT, A_SIZE_LIST, A_FIXED, A_REPORT, A_SAVE_HDR_LOOK };
 static char g_report_dir[64];  // Problem report: the zip made this run (its row's description names it)
@@ -420,6 +420,9 @@ void build_items(void) {
     v.push_back(button(P_MAIN, "Language", "Language of the texts and of the voices.", "Open", A_PAGE, P_LANGUAGE));
     v.push_back(button(P_MAIN, "Accessibility", "Colour vision, and assists that make the game easier.", "Open", A_PAGE,
                        P_ACCESS));
+    v.push_back(button(P_MAIN, "Cheats", "Golden fingers: god mode, one-hit kill, infinite stamina, items and rupees, "
+                       "the champion abilities, movement and glide speed, and more. Each one is off until you turn it on.",
+                       "Open", A_PAGE, P_CHEATS));
     v.push_back(button(P_MAIN, "Problem report",
                        "A zip file to attach to a bug report: the log of the last two runs, your settings and a short "
                        "system summary. No game files and no saves.",
@@ -1874,6 +1877,182 @@ void build_items(void) {
                        "Keep the selected option and scroll position when reopening this F1 overlay.",
                        [](const Item &) { return (int)g_settings.menu_remember_pos; },
                        [](const Item &, int x) { g_settings.menu_remember_pos = x; }, 0));
+
+    // Cheats: the golden fingers, one page, each off until it is turned on. Every row is backed by the implementation
+    // named in its comment; nothing here changes the game files. The two speeds share the seven steps of
+    // settings.h CHEAT_SPEED_FACTORS.
+    {
+        v.push_back(choice(P_CHEATS, "Link movement speed",
+                           "Link's own movement speed, as a multiple of the game's. The game's own modifiers (a slope, "
+                           "deep snow, shallow water, a carried object) still count. Takes effect at once.",
+                           [](const Item &) { return CHEAT_SPEED_COUNT; },
+                           [](const Item &, int x) { return tr(g_cheat_speed_names[x]); },
+                           [](const Item &) { return g_settings.link_move_speed; },
+                           [](const Item &, int x) { g_settings.link_move_speed = x; }, 0));
+        v.push_back(choice(P_CHEATS, "Glide speed",
+                           "The paraglider's horizontal speed, as a multiple of the game's. At 1x the game's own speed "
+                           "is left alone, bit for bit.",
+                           [](const Item &) { return CHEAT_SPEED_COUNT; },
+                           [](const Item &, int x) { return tr(g_cheat_speed_names[x]); },
+                           [](const Item &) { return g_settings.glide_speed; },
+                           [](const Item &, int x) { g_settings.glide_speed = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "God mode", "Link takes no damage.",
+                           [](const Item &) { return (int)g_settings.god_mode; },
+                           [](const Item &, int x) { g_settings.god_mode = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "One-hit kill", "Enemies go down in one hit.",
+                           [](const Item &) { return (int)g_settings.one_hit_kill; },
+                           [](const Item &, int x) { g_settings.one_hit_kill = x; }, 0));
+        static const int k_cheat_damage[] = DAMAGE_CHOICES;
+        v.push_back(choice(P_CHEATS, "Damage dealt", "How much damage enemies take. 100% is the game's own.",
+                           [](const Item &) { return N(k_cheat_damage); },
+                           [](const Item &, int x) {
+                               static std::string s;
+                               s = pct(k_cheat_damage[x]);
+                               return s.c_str();
+                           },
+                           [](const Item &) { return nearest(k_cheat_damage, N(k_cheat_damage), g_settings.damage_dealt); },
+                           [](const Item &, int x) { g_settings.damage_dealt = k_cheat_damage[x]; },
+                           DAMAGE_DEFAULT));
+        v.push_back(choice(P_CHEATS, "Damage taken", "How much damage Link takes. 100% is the game's own.",
+                           [](const Item &) { return N(k_cheat_damage); },
+                           [](const Item &, int x) {
+                               static std::string s;
+                               s = pct(k_cheat_damage[x]);
+                               return s.c_str();
+                           },
+                           [](const Item &) { return nearest(k_cheat_damage, N(k_cheat_damage), g_settings.damage_taken); },
+                           [](const Item &, int x) { g_settings.damage_taken = k_cheat_damage[x]; },
+                           DAMAGE_DEFAULT));
+        v.push_back(toggle(P_CHEATS, "Enemy HP on screen",
+                           "Shows the exact HP of enemies you fight even without the Champion's Tunic.",
+                           [](const Item &) { return (int)g_settings.enemy_hp_numbers; },
+                           [](const Item &, int x) { g_settings.enemy_hp_numbers = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "No fall damage", "Link takes no damage from falling.",
+                           [](const Item &) { return (int)g_settings.no_fall_damage; },
+                           [](const Item &, int x) { g_settings.no_fall_damage = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Health regeneration", "Slowly refills Link's hearts over time after taking damage.",
+                           [](const Item &) { return (int)g_settings.health_regen; },
+                           [](const Item &, int x) { g_settings.health_regen = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Infinite stamina", "The stamina wheel never runs out.",
+                           [](const Item &) { return (int)g_settings.infinite_stamina; },
+                           [](const Item &, int x) { g_settings.infinite_stamina = x; }, 0));
+        v.push_back(choice(P_CHEATS, "Stamina drain", "How fast stamina drains. 100% is the game's own.",
+                           [](const Item &) { return N(k_cheat_damage); },
+                           [](const Item &, int x) {
+                               static std::string s;
+                               s = pct(k_cheat_damage[x]);
+                               return s.c_str();
+                           },
+                           [](const Item &) { return nearest(k_cheat_damage, N(k_cheat_damage), g_settings.stamina_drain); },
+                           [](const Item &, int x) { g_settings.stamina_drain = k_cheat_damage[x]; },
+                           DAMAGE_DEFAULT));
+        v.push_back(toggle(P_CHEATS, "Free sprint out of combat",
+                           "Sprinting on the ground takes no stamina while no enemy is fighting you.",
+                           [](const Item &) { return (int)g_settings.free_sprint; },
+                           [](const Item &, int x) { g_settings.free_sprint = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Infinite rupees",
+                           "Keeps your wallet at 9999 rupees, topped up every few seconds.",
+                           [](const Item &) { return (int)g_settings.infinite_rupees; },
+                           [](const Item &, int x) { g_settings.infinite_rupees = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Infinite arrows", "Shooting a bow uses up no arrows. You still need one to shoot.",
+                           [](const Item &) { return (int)g_settings.infinite_arrows; },
+                           [](const Item &, int x) { g_settings.infinite_arrows = x; }, 0));
+        static const int k_cheat_mult[] = {1, 2, 4, 8};
+        v.push_back(choice(P_CHEATS, "Item pickup multiplier",
+                           "Multiplies stackable items you pick up (materials, monster parts, arrows).",
+                           [](const Item &) { return N(k_cheat_mult); },
+                           [](const Item &, int x) {
+                               static char buf[8];
+                               if (k_cheat_mult[x] <= 1) snprintf(buf, sizeof buf, "%s", tr("Off"));
+                               else snprintf(buf, sizeof buf, "%dx", k_cheat_mult[x]);
+                               return (const char *)buf;
+                           },
+                           [](const Item &) {
+                               for (int i = 0; i < N(k_cheat_mult); i++)
+                                   if (k_cheat_mult[i] == g_settings.item_multiplier) return i;
+                               return 0;
+                           },
+                           [](const Item &, int x) { g_settings.item_multiplier = k_cheat_mult[x]; }, 0));
+        static const int k_cheat_wear[] = {0, 50, 100, 150, 200, 250, 300};
+        v.push_back(choice(P_CHEATS, "Weapon wear",
+                           "How fast weapons, bows and shields wear out. Fairy: never. Hylian: the game's own.",
+                           [](const Item &) { return N(k_cheat_wear); },
+                           [](const Item &, int x) {
+                               static char buf[64];
+                               int pctv = k_cheat_wear[x];
+                               if (pctv == 0) snprintf(buf, sizeof buf, "%s", tr("Fairy"));
+                               else if (pctv == 100) snprintf(buf, sizeof buf, "%s", tr("Hylian"));
+                               else snprintf(buf, sizeof buf, "%d%%", pctv);
+                               return (const char *)buf;
+                           },
+                           [](const Item &) {
+                               if (g_settings.no_weapon_wear || g_settings.weapon_wear <= 0) return 0;
+                               return nearest(k_cheat_wear, N(k_cheat_wear), (float)g_settings.weapon_wear);
+                           },
+                           [](const Item &, int x) {
+                               g_settings.weapon_wear = k_cheat_wear[x];
+                               g_settings.no_weapon_wear = k_cheat_wear[x] == 0;
+                           },
+                           2));
+        v.push_back(toggle(P_CHEATS, "Revali's Gale",
+                           "Also usable in shrines and in the Trial of the Sword.",
+                           [](const Item &) { return (int)g_settings.hero_soul_wind; },
+                           [](const Item &, int x) { g_settings.hero_soul_wind = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Urbosa's Fury", "Also usable in shrines and in the Trial of the Sword.",
+                           [](const Item &) { return (int)g_settings.hero_soul_electric; },
+                           [](const Item &, int x) { g_settings.hero_soul_electric = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Daruk's Protection", "Also usable in shrines and in the Trial of the Sword.",
+                           [](const Item &) { return (int)g_settings.hero_soul_fire; },
+                           [](const Item &, int x) { g_settings.hero_soul_fire = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Mipha's Grace", "Also usable in shrines and in the Trial of the Sword.",
+                           [](const Item &) { return (int)g_settings.hero_soul_water; },
+                           [](const Item &, int x) { g_settings.hero_soul_water = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Runes no cooldown",
+                           "The Sheikah Slate's runes can be used again at once.",
+                           [](const Item &) { return (int)g_settings.rune_no_cd; },
+                           [](const Item &, int x) { g_settings.rune_no_cd = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Silent Link", "Link stays quiet, so enemies do not hear him.",
+                           [](const Item &) { return (int)g_settings.silent_link; },
+                           [](const Item &, int x) { g_settings.silent_link = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Cooking great success",
+                           "Every dish cooked at a cooking pot is a great success, with its bonus effect.",
+                           [](const Item &) { return (int)g_settings.cook_great_success; },
+                           [](const Item &, int x) { g_settings.cook_great_success = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Improved horse controls",
+                           "The horse answers the stick at once, turns sharper at a canter and gallop, and no longer "
+                           "stops dead when it runs into something.",
+                           [](const Item &) { return (int)g_settings.improved_horse; },
+                           [](const Item &, int x) { g_settings.improved_horse = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Show shrines and towers",
+                           "Every shrine, tower, stable and lab on the map, and the shrines and towers as travel "
+                           "destinations. Nothing is saved and no tower is activated.",
+                           [](const Item &) { return (int)g_settings.show_all_places; },
+                           [](const Item &, int x) { g_settings.show_all_places = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Korok hints on the map",
+                           "A circle around each Korok seed you don't have yet, while you hold the hints button.",
+                           [](const Item &) { return (int)g_settings.collectibles_map_koroks; },
+                           [](const Item &, int x) { g_settings.collectibles_map_koroks = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Shrine hints on the map",
+                           "A circle around each shrine you haven't found yet, while you hold the hints button.",
+                           [](const Item &) { return (int)g_settings.collectibles_map_shrines; },
+                           [](const Item &, int x) { g_settings.collectibles_map_shrines = x; }, 0));
+        v.push_back(toggle(P_CHEATS, "Show the map completion rate",
+                           "The map's completion percentage shows before the game is cleared.",
+                           [](const Item &) { return (int)g_settings.map_clear_rate; },
+                           [](const Item &, int x) { g_settings.map_clear_rate = x; }, 0));
+        static const char *const k_cheat_weather[WEATHER_COUNT] = {"Automatic", "No rain", "No thunderstorms", "Clear",
+                                                                  "Cloudy", "Rain", "Heavy rain", "Snow", "Heavy snow",
+                                                                  "Thunderstorm", "Thunder rain", "Rain in sunshine"};
+        v.push_back(choice(P_CHEATS, "Weather",
+                           "Holds the weather you pick, or keeps out rain or thunderstorms. Cutscenes keep theirs.",
+                           [](const Item &) { return WEATHER_COUNT; },
+                           [](const Item &, int x) { return tr(k_cheat_weather[x]); },
+                           [](const Item &) {
+                               int w = g_settings.weather;
+                               return w >= 0 && w < WEATHER_COUNT ? w : 0;
+                           },
+                           [](const Item &, int x) { g_settings.weather = x; }, 0));
+    }
 
 }
 

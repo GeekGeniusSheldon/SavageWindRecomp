@@ -633,6 +633,31 @@ def _glide_overspeed_add(gen, a):
             f'  /* {a:#x}: fadd s0, s0, s1 (glide OverSpeedDec) */')
 
 
+# Cheats > Link movement speed (runtime/assists.c rt_link_move_speed). The Link Move update loads Link's base movement
+# coefficient from [x19 + 0x104] (1.9.0 0x70012a9558); the console cheat replaces that load with a fixed 2x / 4x / 8x
+# FMOV, which loses the game's own modifiers. This keeps the game's live load and scales its value, so slopes, deep snow,
+# shallow water and a carried object still count. No other register or the stack changes.
+def _link_move_speed(gen, a):
+    assert _word(gen, a) == 0xbd410660, hex(_word(gen, a))  # ldr s0, [x19, #0x104]
+    return ('{ extern float rt_link_move_speed(float); union { uint32_t u; float f; } v = '
+            '{ .u = LD32(c->x[19] + 0x104) }; v.f = rt_link_move_speed(v.f); c->v[0] = v.u; }'
+            f'  /* {a:#x}: ldr s0, [x19, #0x104] (Link movement speed: Cheats) */')
+
+
+# Cheats > Glide speed (runtime/assists.c rt_glide_speed): the paraglider's stick-gated update works out one horizontal
+# velocity target per component, s0 (the speed factor) times s1 (the stick's curve value), and stores them in s14
+# (+0x181c) and s13 (+0x1824). The patch keeps the multiply and scales the product. At 1x the value passed on is the
+# guest's own product, bit for bit, so the option off changes nothing.
+def _glide_speed(gen, a):
+    w = _word(gen, a)
+    assert w in (0x1e21080e, 0x1e21080d), hex(w)  # fmul s14, s0, s1 / fmul s13, s0, s1
+    dst = 14 if w == 0x1e21080e else 13
+    return ('{ extern float rt_glide_speed(float); union { uint32_t u; float f; } x = { .u = (uint32_t)c->v[0] }, '
+            'y = { .u = (uint32_t)c->v[1] }; x.f = rt_glide_speed(x.f * y.f); '
+            f'c->v[{dst}] = x.u; }}'
+            f'  /* {a:#x}: fmul s{dst}, s0, s1 (glide speed: Cheats) */')
+
+
 # Experimental shield-surf takeoff grace (#305), runtime/hle/framepace.c. Preserve the original FP subtraction
 # through rt_fsub_s (runtime/cpu.h: fp_op_s on x86-64, a native FSUB on AArch64) when the grace is inactive,
 # including the game's FP exception/rounding behavior.
@@ -1837,6 +1862,9 @@ PATCHES = {
     'glide_overspeed_dec_1824': _glide_overspeed_dec,
     'glide_overspeed_add_181c': _glide_overspeed_add,
     'glide_overspeed_add_1824': _glide_overspeed_add,
+    'link_move_speed': _link_move_speed,
+    'glide_speed_181c': _glide_speed,
+    'glide_speed_1824': _glide_speed,
     'surf_contact': _surf_contact,
     'surf_boost_remove': _surf_boost_remove,
     'surf_jump_request': _surf_jump_request,

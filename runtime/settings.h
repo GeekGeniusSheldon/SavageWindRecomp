@@ -288,6 +288,10 @@ typedef struct {
     int stamina_drain;       // percent of stamina drained (DAMAGE_CHOICES)
     bool infinite_rupees;    // the wallet is kept at 9999 rupees (runtime/rupees.c)
     int item_multiplier;     // 1, 2, 4 or 8: multiply stackable item pickups (runtime/items.c)
+    int link_move_speed;     // CHEAT_SPEED_* index: Link's own movement speed (0: the game's; tools/patches.py
+                             // link_move_speed, runtime/assists.c rt_link_move_speed)
+    int glide_speed;         // CHEAT_SPEED_* index: the paraglider's horizontal speed (0: the game's; patches.py
+                             // glide_speed_181c / glide_speed_1824, runtime/assists.c rt_glide_speed)
     bool free_sprint;        // sprinting takes no stamina while no enemy is fighting Link (runtime/free_sprint.c)
     bool improved_horse;     // the horse steers at once, keeps its speed through a turn, and doesn't stop dead and rear
                              // when it hits something (runtime/improved_horse.c, runtime/sure_footed.c)
@@ -372,6 +376,10 @@ const char *settings_file(void);  // savagewind.ini, or SAVAGEWIND_SETTINGS
 #define WEATHER_COUNT 12  // (weather: 0 the game's, 1 no rain, 2 no thunderstorms, 3 + the game's weather type, held)
 extern const char *const g_weather_keys[WEATHER_COUNT];  // (the ini and `weather` names: game, no_rain, ..., sun_shower)
 #define DAMAGE_CHOICES {25, 50, 75, 100, 150, 200, 300, 400}  // (Accessibility's damage multipliers, percent)
+// Cheats > Link movement speed and Glide speed: the same seven steps, as the multiple of the game's own speed
+#define CHEAT_SPEED_FACTORS {1.0f, 1.3f, 1.5f, 2.0f, 3.0f, 5.0f, 8.0f}
+#define CHEAT_SPEED_COUNT 7
+extern const char *const g_cheat_speed_names[CHEAT_SPEED_COUNT];  // ("1x", "1.3x", ...: the rows of both)
 #define TEXT_SIZE_CHOICES {85, 100, 115, 130, 150}            // (Accessibility > Dialogue text size, percent)
 #define TEXT_SIZE_DEFAULT_INDEX 1
 #define COLOUR_VISION_COUNT 4  // (Accessibility > Colour vision: off, protanopia, deuteranopia, tritanopia)

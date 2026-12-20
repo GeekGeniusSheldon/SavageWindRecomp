@@ -195,6 +195,15 @@ SITES = [
     # the distinguishing fcmp word four words earlier is part of the pattern. `at` 4 is the fadd.
     Site('glide_overspeed_add_181c', 'code', '1e2e2000 540000a5 f9403668 bd400101 1e212800', 4),
     Site('glide_overspeed_add_1824', 'code', '1e2d2000 540000a5 f9403668 bd400101 1e212800', 4),
+    # Cheats > Link movement speed (tools/patches.py _link_move_speed): the Link Move update reads Link's base movement
+    # coefficient; the console cheat replaces this load with a fixed 2x / 4x / 8x, the patch keeps the game's live value
+    # and scales it (runtime/assists.c rt_link_move_speed).
+    Site('link_move_speed', 'code', '1e2e1001 bd410660 1e214000 bd0006a0 bd410a60', 1),
+    # Cheats > Glide speed (tools/patches.py _glide_speed): the paraglider's stick-gated update works out its target
+    # horizontal velocity for each of the two components, s0 (the speed factor) times s1 (the stick's curve value); the
+    # two fmul words differ in the destination register only, and the words before them tell them apart.
+    Site('glide_speed_181c', 'code', '1e230842 1e240845 1e252821 1e21080e 2d410901', 3),
+    Site('glide_speed_1824', 'code', '1e2021c8 1e2408a2 1e222821 1e21080d 5400012d', 3),
     # Experimental shield-surf takeoff grace (#305): contact update, boost removal and launch request.
     Site('surf_contact', 'code', '3941d2a8 36080008/fff8001f bd4066a0 1e202008 5400000d/ff00001f bd403261 1e202028 5400000d/ff00001f', 0),
     Site('surf_boost_remove', 'code', '1e203820 2f00e401 aa1403e1 1e216800 bd003260 0f016680 f94006a0 94000000/fc000000', 0),
@@ -716,6 +725,8 @@ OPTIONAL_GROUPS = [
     ('cook_great_success',),  # (the cooking assist: a version without the check goes without it)
     ('gyro_scene_actor',),
     ('surf_contact', 'surf_boost_remove', 'surf_jump_request'),
+    ('link_move_speed',),  # (Cheats > Link movement speed: a version with no such site goes without the row)
+    ('glide_speed_181c', 'glide_speed_1824'),  # (Cheats > Glide speed: both components, or neither)
     ('stale_actor_helper', 'stale_actor_helper2', 'stale_actor_kind', 'stale_actor_target', 'stale_actor_flag',
      'stale_actor_flag2', 'stale_actor_flag3', 'stale_actor_flag4', 'stale_actor_ai_msg'),
     ('quick_menu_capture_alpha',),
@@ -940,6 +951,9 @@ KNOWN = {
         'glide_overspeed_dec_1824': 0x7000c867b4,
         'glide_overspeed_add_181c': 0x7000c86718,
         'glide_overspeed_add_1824': 0x7000c867dc,
+        'link_move_speed': 0x70012a9558,
+        'glide_speed_181c': 0x7000c866bc,
+        'glide_speed_1824': 0x7000c866d4,
         'surf_contact': 0x70011e9e74,
         'surf_boost_remove': 0x70011e9e94,
         'surf_jump_request': 0x70011ea3d4,
